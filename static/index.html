@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1f2937">
+<title>FreeMind Web</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ============================== login / register -->
+<section id="view-auth" class="view hidden">
+  <form id="auth-form" class="card" autocomplete="on">
+    <h1>FreeMind Web</h1>
+    <p class="muted">Open, view and edit your FreeMind maps from any device.</p>
+    <label>Username
+      <input name="username" autocomplete="username" autocapitalize="off" spellcheck="false" required>
+    </label>
+    <label>Password
+      <input name="password" type="password" autocomplete="current-password" required>
+    </label>
+    <div class="row">
+      <button type="submit" class="primary" data-action="login">Log in</button>
+      <button type="button" data-action="register" id="btn-register">Create account</button>
+    </div>
+    <p id="auth-msg" class="msg" role="alert"></p>
+  </form>
+</section>
+
+<!-- ============================== map list -->
+<section id="view-list" class="view hidden">
+  <header class="bar">
+    <h1>My maps</h1>
+    <span id="whoami" class="muted"></span>
+    <button id="btn-logout">Log out</button>
+  </header>
+  <div class="list-actions">
+    <button id="btn-new" class="primary">+ New map</button>
+    <label class="button">Upload .mm<input id="file-upload" type="file" accept=".mm,.xml,application/xml,text/xml" multiple hidden></label>
+    <span id="list-msg" class="msg"></span>
+  </div>
+  <ul id="map-list" class="map-list"></ul>
+  <p id="list-empty" class="muted hidden">No maps yet. Create one or upload a .mm file from FreeMind.</p>
+</section>
+
+<!-- ============================== editor -->
+<section id="view-editor" class="view hidden">
+  <header class="bar editor-bar">
+    <button id="btn-back" title="Back to my maps" aria-label="Back">&#8249;</button>
+    <span id="map-title" class="title"></span>
+    <input id="search" type="search" placeholder="Find…" autocomplete="off">
+    <span id="save-state" class="muted"></span>
+    <button id="btn-save" class="primary" title="Save (Ctrl+S)">Save</button>
+  </header>
+
+  <div id="canvas">
+    <div id="world">
+      <svg id="edges" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div id="nodes"></div>
+    </div>
+    <div id="hint" class="hint">Tap a node to select it. Double-tap to edit. Drag a node onto another to move it.</div>
+  </div>
+
+  <div id="note-panel" class="panel hidden">
+    <div class="panel-head"><strong>Note</strong><span id="note-for" class="muted"></span><button id="note-close">×</button></div>
+    <textarea id="note-text" rows="5" placeholder="Note text…"></textarea>
+    <div class="row"><button id="note-save" class="primary">Save note</button></div>
+  </div>
+
+  <nav id="toolbar" aria-label="Node actions">
+    <button data-cmd="child" title="Add child (Tab)">+ Child</button>
+    <button data-cmd="sibling" title="Add sibling (Enter)">+ Sibling</button>
+    <button data-cmd="edit" title="Edit text (F2 or double-tap)">Edit</button>
+    <button data-cmd="note" title="Edit note">Note</button>
+    <button data-cmd="link" title="Set hyperlink">Link</button>
+    <button data-cmd="fold" title="Fold / unfold (Space)">Fold</button>
+    <button data-cmd="up" title="Move up">▲</button>
+    <button data-cmd="down" title="Move down">▼</button>
+    <button data-cmd="side" title="Switch side (first-level nodes)">⇄</button>
+    <button data-cmd="delete" class="danger" title="Delete (Del)">Delete</button>
+    <span class="sep"></span>
+    <button data-cmd="undo" title="Undo (Ctrl+Z)">↶</button>
+    <button data-cmd="redo" title="Redo (Ctrl+Y)">↷</button>
+    <span class="sep"></span>
+    <button data-cmd="zoomout" title="Zoom out">−</button>
+    <button data-cmd="zoomin" title="Zoom in">+</button>
+    <button data-cmd="fit" title="Fit map to screen">Fit</button>
+    <button data-cmd="center" title="Center on root">⌂</button>
+  </nav>
+</section>
+
+<script src="demo-backend.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
