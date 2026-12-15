@@ -169,8 +169,19 @@ function escAttr(s) {
     .replace(/\r/g, '&#xd;').replace(/\n/g, '&#xa;').replace(/\t/g, '&#x9;');
 }
 
+// FreeMind (Java) writes emoji and other characters outside the BMP as two separately escaped
+// UTF-16 halves, e.g. "&#xd83d;&#xdc00;". XML forbids references to surrogates, so parsers reject
+// the file. Merge such pairs into the real character; a stray half becomes U+FFFD.
+const HI_REF = '&#(?:x0*[dD][89abAB][0-9a-fA-F]{2}|0*(?:5529[6-9]|55[3-9][0-9]{2}|56[0-2][0-9]{2}|563[01][0-9]));';
+const LO_REF = '&#(?:x0*[dD][c-fC-F][0-9a-fA-F]{2}|0*(?:5632[0-9]|563[3-9][0-9]|56[4-9][0-9]{2}|57[0-2][0-9]{2}|573[0-3][0-9]|5734[0-3]));';
+const SURROGATE_REFS = new RegExp(`(${HI_REF})(${LO_REF})|${HI_REF}|${LO_REF}`, 'g');
+function refValue(ref) { const b = ref.slice(2, -1); return b[0] === 'x' ? parseInt(b.slice(1), 16) : parseInt(b, 10); }
+function fixSurrogateRefs(xml) {
+  return xml.replace(SURROGATE_REFS, (m, hi, lo) => hi ? String.fromCharCode(refValue(hi), refValue(lo)) : '�');
+}
+
 function parseMap(xml) {
-  const doc = new DOMParser().parseFromString(xml, 'application/xml');
+  const doc = new DOMParser().parseFromString(fixSurrogateRefs(xml), 'application/xml');
   if (doc.getElementsByTagName('parsererror').length) throw new Error('The file is not well-formed XML.');
   const mapEl = doc.documentElement;
   if (mapEl.localName !== 'map') throw new Error('Not a FreeMind map: the root element is not <map>.');

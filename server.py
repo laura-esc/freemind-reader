@@ -172,6 +172,29 @@ def empty_map_xml(title: str) -> str:
     )
 
 
+# FreeMind (Java) writes characters outside the BMP, such as emoji, as two separately escaped UTF-16
+# halves, e.g. "&#xd83d;&#xdc00;" for U+1F400. XML forbids character references to surrogates, so
+# every strict parser rejects such a file. These match a high half, a low half, hex or decimal.
+_HI_REF = r"&#(?:x0*[dD][89abAB][0-9a-fA-F]{2}|0*(?:5529[6-9]|55[3-9][0-9]{2}|56[0-2][0-9]{2}|563[01][0-9]));"
+_LO_REF = r"&#(?:x0*[dD][c-fC-F][0-9a-fA-F]{2}|0*(?:5632[0-9]|563[3-9][0-9]|56[4-9][0-9]{2}|57[0-2][0-9]{2}|573[0-3][0-9]|5734[0-3]));"
+_SURROGATE_REFS = re.compile(f"({_HI_REF})({_LO_REF})|{_HI_REF}|{_LO_REF}")
+
+
+def _ref_value(ref: str) -> int:
+    body = ref[2:-1]
+    return int(body[1:], 16) if body[0] == "x" else int(body)
+
+
+def normalize_map_xml(xml: str) -> str:
+    """Merge escaped surrogate pairs into the real character; a stray half becomes U+FFFD."""
+    def fix(m: re.Match) -> str:
+        if m.group(1):
+            hi, lo = _ref_value(m.group(1)), _ref_value(m.group(2))
+            return chr(0x10000 + ((hi - 0xD800) << 10) + (lo - 0xDC00))
+        return "�"
+    return _SURROGATE_REFS.sub(fix, xml)
+
+
 def validate_map_xml(xml: str) -> None:
     if len(xml.encode("utf-8")) > MAX_MAP_BYTES:
         raise HTTPException(413, "Map is too large")
@@ -296,7 +319,7 @@ def list_maps(user: sqlite3.Row = Depends(current_user)) -> list:
 @app.post("/api/maps", status_code=201)
 def create_map(body: NewMap, user: sqlite3.Row = Depends(current_user)) -> dict:
     name = body.name.strip()[:120] or "New map"
-    xml = body.xml if body.xml is not None else empty_map_xml(name)
+    xml = normalize_map_xml(body.xml) if body.xml is not None else empty_map_xml(name)
     validate_map_xml(xml)
     with db() as conn:
         cur = conn.execute(
@@ -316,6 +339,7 @@ async def upload_map(file: UploadFile = File(...), user: sqlite3.Row = Depends(c
         xml = raw.decode("utf-8-sig")
     except UnicodeDecodeError:
         xml = raw.decode("latin-1")
+    xml = normalize_map_xml(xml)
     validate_map_xml(xml)
     name = map_name_from_filename(file.filename)
     with db() as conn:
@@ -338,7 +362,8 @@ def get_map(map_id: int, user: sqlite3.Row = Depends(current_user)) -> dict:
 
 @app.put("/api/maps/{map_id}")
 def save_map(map_id: int, body: MapUpdate, user: sqlite3.Row = Depends(current_user)):
-    validate_map_xml(body.xml)
+    xml = normalize_map_xml(body.xml)
+    validate_map_xml(xml)
     with db() as conn:
         row = get_owned_map(conn, user["id"], map_id)
         if row["version"] != body.version and not body.force:
@@ -350,7 +375,7 @@ def save_map(map_id: int, body: MapUpdate, user: sqlite3.Row = Depends(current_u
         new_version = row["version"] + 1
         conn.execute(
             "UPDATE maps SET xml = ?, version = ?, updated_at = ? WHERE id = ?",
-            (body.xml, new_version, now(), map_id),
+            (xml, new_version, now(), map_id),
         )
     return {"id": map_id, "version": new_version, "updated_at": now()}
 

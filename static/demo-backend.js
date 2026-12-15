@@ -89,6 +89,12 @@
   const json = (status, data) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
   const summary = (m) => ({ id: m.id, name: m.name, version: m.version, created_at: m.created_at, updated_at: m.updated_at, size: m.xml.length });
   const find = (id) => state.maps.find(m => m.id === +id);
+  // Same repair as fixSurrogateRefs in app.js: FreeMind escapes emoji as two surrogate halves.
+  const HI = '&#(?:x0*[dD][89abAB][0-9a-fA-F]{2}|0*(?:5529[6-9]|55[3-9][0-9]{2}|56[0-2][0-9]{2}|563[01][0-9]));';
+  const LO = '&#(?:x0*[dD][c-fC-F][0-9a-fA-F]{2}|0*(?:5632[0-9]|563[3-9][0-9]|56[4-9][0-9]{2}|57[0-2][0-9]{2}|573[0-3][0-9]|5734[0-3]));';
+  const SURR = new RegExp(`(${HI})(${LO})|${HI}|${LO}`, 'g');
+  const refVal = (r) => { const b = r.slice(2, -1); return b[0] === 'x' ? parseInt(b.slice(1), 16) : parseInt(b, 10); };
+  const fixSurrogates = (xml) => xml.replace(SURR, (m, hi, lo) => hi ? String.fromCharCode(refVal(hi), refVal(lo)) : '�');
   const validate = (xml) => {
     const doc = new DOMParser().parseFromString(xml, 'application/xml');
     if (doc.getElementsByTagName('parsererror').length) return 'Not valid XML';
@@ -117,7 +123,7 @@
     if (path === '/api/maps' && method === 'POST') {
       const name = (body.name || '').trim() || 'New map';
       const ms = Date.now();
-      const xml = body.xml || `<map version="1.0.1">\n<node CREATED="${ms}" ID="ID_${String(Math.floor(Math.random() * 1e10)).padStart(10, '0')}" MODIFIED="${ms}" TEXT="${name.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')}"/>\n</map>\n`;
+      const xml = body.xml ? fixSurrogates(body.xml) : `<map version="1.0.1">\n<node CREATED="${ms}" ID="ID_${String(Math.floor(Math.random() * 1e10)).padStart(10, '0')}" MODIFIED="${ms}" TEXT="${name.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')}"/>\n</map>\n`;
       const err = validate(xml); if (err) return json(400, { detail: err });
       const map = { id: state.next++, name, xml, version: 1, created_at: now(), updated_at: now() };
       state.maps.push(map); persist();
@@ -125,7 +131,7 @@
     }
     if (path === '/api/maps/upload') {
       const file = body.get('file');
-      const xml = await file.text();
+      const xml = fixSurrogates(await file.text());
       const err = validate(xml); if (err) return json(400, { detail: err });
       const map = { id: state.next++, name: file.name.replace(/\.[^.]+$/, '') || 'map', xml, version: 1, created_at: now(), updated_at: now() };
       state.maps.push(map); persist();
@@ -136,9 +142,10 @@
       if (!map) return json(404, { detail: 'Map not found' });
       if (method === 'GET') return json(200, Object.assign(summary(map), { xml: map.xml }));
       if (method === 'PUT') {
-        const err = validate(body.xml); if (err) return json(400, { detail: err });
+        const xml = fixSurrogates(body.xml);
+        const err = validate(xml); if (err) return json(400, { detail: err });
         if (body.version !== map.version && !body.force) return json(409, { detail: 'The map was changed on another device', server_version: map.version, updated_at: map.updated_at });
-        map.xml = body.xml; map.version++; map.updated_at = now(); persist();
+        map.xml = xml; map.version++; map.updated_at = now(); persist();
         return json(200, { id: map.id, version: map.version, updated_at: map.updated_at });
       }
       if (method === 'PATCH') { map.name = (body.name || '').trim() || map.name; persist(); return json(200, { id: map.id, name: map.name }); }
