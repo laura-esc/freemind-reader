@@ -68,12 +68,22 @@
     <div class="row"><button id="note-save" class="primary">Save note</button></div>
   </div>
 
+  <div id="color-panel" class="panel hidden">
+    <div class="panel-head"><strong>Text color</strong><span id="color-for" class="muted"></span><button id="color-close">×</button></div>
+    <div id="swatches" class="swatches" role="group" aria-label="Preset colors"></div>
+    <div class="row">
+      <label class="button">Custom… <input id="color-custom" type="color"></label>
+      <button id="color-default">Default color</button>
+    </div>
+  </div>
+
   <nav id="toolbar" aria-label="Node actions">
     <button data-cmd="child" title="Add child (Tab)">+ Child</button>
     <button data-cmd="sibling" title="Add sibling (Enter)">+ Sibling</button>
     <button data-cmd="edit" title="Edit text (F2 or double-tap)">Edit</button>
     <button data-cmd="note" title="Edit note">Note</button>
     <button data-cmd="link" title="Set hyperlink">Link</button>
+    <button data-cmd="color" title="Text color">Color</button>
     <button data-cmd="fold" title="Fold / unfold (Space)">Fold</button>
     <button data-cmd="up" title="Move up">▲</button>
     <button data-cmd="down" title="Move down">▼</button>

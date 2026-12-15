@@ -61,6 +61,7 @@ HttpOnly cookie.
 | Reorder among siblings     | ▲ / ▼                              | Ctrl+↑ / Ctrl+↓                            |
 | Switch side (first level)  | ⇄                                  | ⇄                                          |
 | Note / hyperlink           | **Note** / **Link**                | **Note** / **Link**                        |
+| Text color                 | **Color**, then a swatch           | **Color**, then a swatch                   |
 | Pan / zoom                 | one finger / pinch                 | drag background, mouse wheel, Ctrl +/−     |
 | Find                       | search box, Enter for next         | Ctrl+F, Enter / Shift+Enter                |
 | Undo / redo                | ↶ / ↷                              | Ctrl+Z / Ctrl+Y                            |

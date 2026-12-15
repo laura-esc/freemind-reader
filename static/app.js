@@ -276,6 +276,7 @@ function writeNode(n, out, ser) {
   if (n.created) attrs.set('CREATED', n.created);
   if (n.modified) attrs.set('MODIFIED', n.modified);
   if (n.link) attrs.set('LINK', n.link); else attrs.delete('LINK');
+  if (n.color) attrs.set('COLOR', n.color); else attrs.delete('COLOR');
 
   let open = '<node';
   const keys = n.el ? Array.from(attrs.keys()) : Array.from(attrs.keys()).sort();   // new nodes: FreeMind's alphabetical order
@@ -618,7 +619,7 @@ function endPointer(e) {
   }
   gesture = null;
   if (g.type === 'fold') { if (g.node) toggleFold(g.node); return; }
-  if (g.type === 'pan') { if (!g.moved && e.type !== 'pointercancel') { select(null); closeNote(); } return; }
+  if (g.type === 'pan') { if (!g.moved && e.type !== 'pointercancel') { select(null); closeNote(); closeColor(); } return; }
   if (g.type === 'node') {
     if (g.ghost) g.ghost.remove();
     g.node.dom.classList.remove('dragging');
@@ -659,7 +660,7 @@ function updateToolbar() {
   const has = !!n, child = has && !!n.parent;
   for (const b of $$('#toolbar button')) {
     const c = b.dataset.cmd;
-    if (['child', 'edit', 'note', 'link'].includes(c)) b.disabled = !has;
+    if (['child', 'edit', 'note', 'link', 'color'].includes(c)) b.disabled = !has;
     else if (['sibling', 'delete', 'up', 'down'].includes(c)) b.disabled = !child;
     else if (c === 'fold') { b.disabled = !has || !n.children.length; b.textContent = has && n.children.length && n.folded ? 'Unfold' : 'Fold'; }
     else if (c === 'side') b.disabled = !(child && !n.parent.parent);
@@ -673,6 +674,7 @@ function restore(s) {
   const selId = ed.selected ? ed.selected.id : s.sel;
   ed.model = parseMap(s.xml);
   ed.selected = selId ? findNode(selId) : null;
+  if (colorNode) { colorNode = findNode(colorNode.id); if (colorNode) refreshColorPanel(); else closeColor(); }
   ed.searchOpen.clear(); runSearch($('#search').value);
   render({ reveal: true });
 }
@@ -813,6 +815,7 @@ const notePanel = $('#note-panel'), noteText = $('#note-text');
 let noteNode = null;
 function openNote() {
   const n = ed.selected; if (!n) return;
+  closeColor();
   noteNode = n;
   $('#note-for').textContent = n.text.slice(0, 60);
   noteText.value = n.note;
@@ -820,6 +823,42 @@ function openNote() {
   noteText.focus();
 }
 function closeNote() { notePanel.classList.add('hidden'); noteNode = null; }
+
+// Text color -----------------------------------------------------------------
+// Stored as the node's COLOR attribute ("#rrggbb"), the same thing FreeMind's "Node color" sets.
+const PALETTE = ['#000000', '#6b7280', '#dc2626', '#ea580c', '#ca8a04', '#16a34a', '#0d9488', '#2563eb', '#4f46e5', '#9333ea', '#db2777', '#78350f'];
+const colorPanel = $('#color-panel'), swatches = $('#swatches'), colorCustom = $('#color-custom');
+let colorNode = null;
+for (const c of PALETTE) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'swatch'; b.dataset.color = c; b.style.background = c; b.title = c;
+  b.setAttribute('aria-label', 'Color ' + c);
+  b.addEventListener('click', () => applyColor(c));
+  swatches.appendChild(b);
+}
+function openColor() {
+  const n = ed.selected; if (!n) return;
+  closeNote();
+  colorNode = n;
+  $('#color-for').textContent = n.text.slice(0, 60);
+  colorPanel.classList.remove('hidden');
+  refreshColorPanel();
+}
+function closeColor() { colorPanel.classList.add('hidden'); colorNode = null; }
+function refreshColorPanel() {
+  const cur = (colorNode && colorNode.color || '').toLowerCase();
+  for (const b of $$('.swatch', swatches)) b.classList.toggle('current', b.dataset.color === cur);
+  colorCustom.value = /^#[0-9a-f]{6}$/.test(cur) ? cur : '#000000';
+}
+function applyColor(color) {
+  const n = colorNode; if (!n) return;
+  if ((color || null) === (n.color || null)) return;
+  mutate(() => { n.color = color || null; touch(n); });
+  refreshColorPanel();
+}
+$('#color-close').addEventListener('click', closeColor);
+$('#color-default').addEventListener('click', () => applyColor(null));
+colorCustom.addEventListener('change', () => applyColor(colorCustom.value));
 $('#note-close').addEventListener('click', closeNote);
 $('#note-save').addEventListener('click', () => {
   const n = noteNode; if (!n) return;
@@ -879,7 +918,7 @@ document.addEventListener('keydown', (e) => {
     case 'F2': e.preventDefault(); startEdit(n); break;
     case ' ': e.preventDefault(); toggleFold(n); break;
     case 'Delete': case 'Backspace': e.preventDefault(); deleteSelected(); break;
-    case 'Escape': select(null); closeNote(); break;
+    case 'Escape': select(null); closeNote(); closeColor(); break;
     case 'ArrowUp': case 'ArrowDown': {
       e.preventDefault();
       if (ctrl) { moveSelected(e.key === 'ArrowUp' ? -1 : 1); break; }
@@ -912,6 +951,7 @@ $('#toolbar').addEventListener('click', (e) => {
     case 'edit': if (n) startEdit(n); break;
     case 'note': openNote(); break;
     case 'link': setLink(); break;
+    case 'color': openColor(); break;
     case 'fold': if (n) toggleFold(n); break;
     case 'up': moveSelected(-1); break;
     case 'down': moveSelected(1); break;
@@ -993,6 +1033,7 @@ async function openMap(id) {
   setSaveState('Saved', 'ok');
   showView('editor');
   closeNote();
+  closeColor();
   $('#hint').classList.remove('gone');
   setTimeout(hideHint, 6000);
   render({ center: true });
