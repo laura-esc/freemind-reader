@@ -42,6 +42,8 @@ button.active { background: var(--accent-soft); border-color: var(--accent); }
 .card { background: #fff; padding: 28px; border-radius: 14px; width: min(92vw, 360px); box-shadow: 0 10px 30px rgba(15, 23, 42, .12); }
 .card h1 { margin: 0 0 4px; font-size: 24px; }
 .card p.muted { margin: 0 0 18px; }
+.card p.guest { margin: 4px 0 0; }
+.card p.guest code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; background: #f1f5f9; padding: 1px 5px; border-radius: 4px; user-select: all; }
 .card label { display: block; font-size: 13px; margin: 10px 0; color: #374151; }
 .card input { display: block; width: 100%; margin-top: 4px; padding: 10px; font-size: 16px; border: 1px solid #d1d5db; border-radius: 8px; }
 .card .row { margin-top: 16px; }
